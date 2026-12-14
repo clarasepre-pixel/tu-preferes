@@ -61,18 +61,7 @@
 // 1) Remplace ces deux valeurs par celles de ton projet Supabase.
 const SUPABASE_URL = 'https://ehhhprggfruesekpjvko.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_SeduHajKpHfzrNKVUshwBA_jRM5ZGoB';
-const QUESTIONS = [
-  {q:'Tu préfères…',a:'Ne plus jamais utiliser TikTok',b:'Ne plus jamais utiliser Instagram'},
-  {q:'Tu préfères…',a:'Pouvoir lire dans les pensées',b:'Pouvoir devenir invisible'},
-  {q:'Tu préfères…',a:'Partir vivre à l’étranger',b:'Faire le tour du monde'},
-  {q:'Tu préfères…',a:'Avoir toujours 10 minutes de retard',b:'Arriver toujours 30 minutes en avance'},
-  {q:'Tu préfères…',a:'Connaître toute la vérité',b:'Ne jamais découvrir certains secrets'},
-  {q:'Tu préfères…',a:'Un dressing illimité',b:'Des vacances illimitées'},
-  {q:'Tu préfères…',a:'Revivre ton meilleur souvenir',b:'Voir un moment de ton futur'},
-  {q:'Tu préfères…',a:'Ne plus jamais écouter de musique',b:'Ne plus jamais regarder de films ou séries'},
-  {q:'Tu préfères…',a:'Être célèbre dans le monde entier',b:'Être très riche mais inconnue'},
-  {q:'Tu préfères…',a:'Toujours dire ce que tu penses',b:'Toujours savoir quand quelqu’un ment'}
-];
+let gameQuestions = [];
 const $ = id => document.getElementById(id);
 let db=null, room=null, me=null, isHost=false, currentQuestion=0, channel=null, hasVoted=false, revealed=false;
 const show = id => $(id).classList.remove('hidden'); const hide = id => $(id).classList.add('hidden');
@@ -96,16 +85,34 @@ async function addPlayer(nickname){const {data,error}=await db.from('tp_players'
 async function enterLobby(){hide('setup');hide('game');show('lobby');$('lobbyCode').textContent=room.code;show('guestWaiting');if(isHost) {hide('guestWaiting');show('hostStart');}else hide('hostStart');await refreshPlayers();subscribe();}
 async function refreshPlayers(){const {data,error}=await db.from('tp_players').select('id,nickname').eq('room_id',room.id).order('created_at');if(error)return; $('lobbyPlayers').innerHTML='';(data||[]).forEach(p=>{const el=document.createElement('span');el.className='player';el.textContent=(p.id===me.id?'✨ ':'')+p.nickname;$('lobbyPlayers').appendChild(el);});$('lobbyHint').textContent=`${data.length} personne${data.length>1?'s':''} dans la partie`+(isHost?' · partage le code pour inviter tes amis.':'');}
 function subscribe(){if(channel)db.removeChannel(channel);channel=db.channel('room-'+room.id).on('postgres_changes',{event:'*',schema:'public',table:'tp_players',filter:'room_id=eq.'+room.id},refreshPlayers).on('postgres_changes',{event:'*',schema:'public',table:'tp_rooms',filter:'id=eq.'+room.id},async payload=>{const previous=room;room=payload.new;if(room.status==='playing' && $('game').classList.contains('hidden'))await enterGame();else if(room.status==='playing' && previous.question_index!==room.question_index)await loadQuestion();else if(room.status==='playing' && room.revealed && !previous.revealed)await showResults();else if(room.status==='finished'){status('gameStatus','La partie est terminée ! Merci d’avoir joué 💗','success');hide('nextBtn');hide('revealBtn');}}).on('postgres_changes',{event:'*',schema:'public',table:'tp_votes',filter:'room_id=eq.'+room.id},refreshVoteCount).subscribe();}
-async function startGame(){try{const {error}=await db.from('tp_rooms').update({status:'playing',question_index:0,revealed:false}).eq('id',room.id);if(error)throw error;room.status='playing';room.question_index=0;await enterGame();}catch(e){status('lobbyStatus',e.message,'error');}}
+async function startGame(){try{
+  const {data:questions,error:qError}=await db.from('tp_questions').select('id').eq('active',true);
+  if(qError)throw qError;
+  if(!questions || !questions.length)throw new Error('Aucune question active. Ajoute ou active des questions dans ton espace administrateur.');
+  const order=questions.map(q=>q.id).sort(()=>Math.random()-0.5);
+  const {error}=await db.from('tp_rooms').update({status:'playing',question_index:0,revealed:false,question_order:order}).eq('id',room.id);
+  if(error)throw error;room.status='playing';room.question_index=0;room.revealed=false;room.question_order=order;await enterGame();
+}catch(e){status('lobbyStatus',e.message,'error');}}
 async function enterGame(){hide('setup');hide('lobby');show('game');$('gameCode').textContent=room.code;await loadQuestion();if(room.revealed)await showResults();if(!channel)subscribe();}
-async function loadQuestion(){currentQuestion=room.question_index||0;if(currentQuestion>=QUESTIONS.length){$('questionText').textContent='C’est déjà la fin ! 💗';hide('choiceA');hide('choiceB');hide('revealBtn');hide('nextBtn');status('gameStatus','Toutes les questions sont terminées. Merci d’avoir joué !','success');return;}
-  const q=QUESTIONS[currentQuestion];$('roundLabel').textContent=`Question ${currentQuestion+1} / ${QUESTIONS.length}`;$('questionText').textContent=q.q;$('answerA').textContent=q.a;$('answerB').textContent=q.b;show('choiceA');show('choiceB');$('choiceA').disabled=false;$('choiceB').disabled=false;$('choiceA').classList.remove('selected');$('choiceB').classList.remove('selected');hide('results');hide('voteStatus');hide('gameStatus');hasVoted=false;revealed=!!room.revealed;
+async function loadQuestion(){
+  currentQuestion=room.question_index||0;
+  const order=Array.isArray(room.question_order)?room.question_order:[];
+  if(!order.length){status('gameStatus','La liste des questions de cette partie est introuvable. Relance une nouvelle partie.','error');return;}
+  if(currentQuestion>=order.length){$('questionText').textContent='C’est déjà la fin ! 💗';hide('choiceA');hide('choiceB');hide('revealBtn');hide('nextBtn');status('gameStatus','Toutes les questions sont terminées. Merci d’avoir joué !','success');return;}
+  if(!gameQuestions.length || gameQuestions.length!==order.length){
+    const {data,error}=await db.from('tp_questions').select('id,question,option_a,option_b').in('id',order);
+    if(error)throw error;
+    const byId=new Map((data||[]).map(q=>[q.id,q]));
+    gameQuestions=order.map(id=>byId.get(id)).filter(Boolean);
+  }
+  if(!gameQuestions[currentQuestion]){status('gameStatus','Une question de cette partie n’est plus disponible.','error');return;}
+  const q=gameQuestions[currentQuestion];$('roundLabel').textContent=`Question ${currentQuestion+1} / ${gameQuestions.length}`;$('questionText').textContent=q.question;$('answerA').textContent=q.option_a;$('answerB').textContent=q.option_b;show('choiceA');show('choiceB');$('choiceA').disabled=false;$('choiceB').disabled=false;$('choiceA').classList.remove('selected');$('choiceB').classList.remove('selected');hide('results');hide('voteStatus');hide('gameStatus');hasVoted=false;revealed=!!room.revealed;
   if(isHost){$('gameHint').textContent='Les votes arrivent…';show('revealBtn');hide('nextBtn');}else{$('gameHint').textContent='Choisis ton camp !';hide('revealBtn');hide('nextBtn');}await refreshVoteCount();}
 async function vote(choice){if(hasVoted||revealed)return;try{const {error}=await db.from('tp_votes').insert({room_id:room.id,player_id:me.id,question_index:currentQuestion,choice});if(error){if(error.code==='23505')throw new Error('Tu as déjà voté pour cette question.');throw error;}hasVoted=true;$('choiceA').disabled=true;$('choiceB').disabled=true;$('choice'+choice).classList.add('selected');status('voteStatus','Ton vote est enregistré 💗','success');$('gameHint').textContent='Vote enregistré · attends les résultats';await refreshVoteCount();}catch(e){status('voteStatus',e.message,'error');}}
 async function refreshVoteCount(){if(!room)return;const {data,error}=await db.from('tp_votes').select('id').eq('room_id',room.id).eq('question_index',currentQuestion);if(error)return;const n=(data||[]).length;$('voteCount').textContent=`${n} vote${n>1?'s':''}`;}
-async function showResults(){try{const {data,error}=await db.from('tp_votes').select('choice').eq('room_id',room.id).eq('question_index',currentQuestion);if(error)throw error;const a=data.filter(v=>v.choice==='A').length,b=data.filter(v=>v.choice==='B').length,total=a+b,pa=total?Math.round(a/total*100):0,pb=total?100-pa:0;const q=QUESTIONS[currentQuestion];$('labelA').textContent=q.a;$('labelB').textContent=q.b;$('percentA').textContent=pa+'%';$('percentB').textContent=pb+'%';$('barA').style.width=pa+'%';$('barB').style.width=pb+'%';$('resultSummary').textContent=total?`${total} personne${total>1?'s ont':' a'} voté · ${a===b?'Égalité parfaite !':a>b?'L’option A remporte le vote !':'L’option B remporte le vote !'}`:'Personne n’a voté pour le moment.';show('results');revealed=true;$('choiceA').disabled=true;$('choiceB').disabled=true;hide('revealBtn');if(isHost)show('nextBtn');$('gameHint').textContent='Les résultats sont révélés !';}catch(e){status('gameStatus',e.message,'error');}}
+async function showResults(){try{const {data,error}=await db.from('tp_votes').select('choice').eq('room_id',room.id).eq('question_index',currentQuestion);if(error)throw error;const a=data.filter(v=>v.choice==='A').length,b=data.filter(v=>v.choice==='B').length,total=a+b,pa=total?Math.round(a/total*100):0,pb=total?100-pa:0;const q=gameQuestions[currentQuestion];$('labelA').textContent=q.option_a;$('labelB').textContent=q.option_b;$('percentA').textContent=pa+'%';$('percentB').textContent=pb+'%';$('barA').style.width=pa+'%';$('barB').style.width=pb+'%';$('resultSummary').textContent=total?`${total} personne${total>1?'s ont':' a'} voté · ${a===b?'Égalité parfaite !':a>b?'L’option A remporte le vote !':'L’option B remporte le vote !'}`:'Personne n’a voté pour le moment.';show('results');revealed=true;$('choiceA').disabled=true;$('choiceB').disabled=true;hide('revealBtn');if(isHost)show('nextBtn');$('gameHint').textContent='Les résultats sont révélés !';}catch(e){status('gameStatus',e.message,'error');}}
 async function reveal(){try{const {error}=await db.from('tp_rooms').update({revealed:true}).eq('id',room.id);if(error)throw error;room.revealed=true;await showResults();}catch(e){status('gameStatus',e.message,'error');}}
-async function nextQuestion(){try{const next=currentQuestion+1;if(next>=QUESTIONS.length){const {error}=await db.from('tp_rooms').update({status:'finished'}).eq('id',room.id);if(error)throw error;status('gameStatus','Vous avez terminé toutes les questions ! 💗','success');hide('nextBtn');return;}const {error}=await db.from('tp_rooms').update({question_index:next,revealed:false}).eq('id',room.id);if(error)throw error;room.question_index=next;room.revealed=false;await db.from('tp_votes').delete().eq('room_id',room.id).eq('question_index',next);await loadQuestion();}catch(e){status('gameStatus',e.message,'error');}}
+async function nextQuestion(){try{const next=currentQuestion+1;if(next>=gameQuestions.length){const {error}=await db.from('tp_rooms').update({status:'finished'}).eq('id',room.id);if(error)throw error;status('gameStatus','Vous avez terminé toutes les questions ! 💗','success');hide('nextBtn');return;}const {error}=await db.from('tp_rooms').update({question_index:next,revealed:false}).eq('id',room.id);if(error)throw error;room.question_index=next;room.revealed=false;await loadQuestion();}catch(e){status('gameStatus',e.message,'error');}}
 $('createBtn').addEventListener('click',createGame);$('joinBtn').addEventListener('click',joinGame);$('startBtn').addEventListener('click',startGame);$('choiceA').addEventListener('click',()=>vote('A'));$('choiceB').addEventListener('click',()=>vote('B'));$('revealBtn').addEventListener('click',reveal);$('nextBtn').addEventListener('click',nextQuestion);$('joinCode').addEventListener('input',e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''));
 </script>
 </body>
