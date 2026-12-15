@@ -1,0 +1,798 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Le Butifruti</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --navy:#172b4d;
+  --blue:#3977c9;
+  --light-blue:#eaf2ff;
+  --pink:#f5a9c5;
+  --light-pink:#fff0f5;
+  --cream:#fffaf4;
+  --ink:#242b36;
+  --muted:#758096;
+  --white:#fff;
+  --shadow:0 12px 35px rgba(23,43,77,.12);
+}
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  min-height:100vh;
+  font-family:Arial,Helvetica,sans-serif;
+  background:var(--cream);
+  color:var(--ink);
+}
+button,input,select { font:inherit; }
+button { cursor:pointer; }
+.app {
+  width:min(100%,620px);
+  margin:auto;
+  padding:22px 18px 40px;
+}
+header { text-align:center; padding:24px 0 18px; }
+.logo {
+  font-size:clamp(38px,10vw,62px);
+  font-weight:1000;
+  letter-spacing:-3px;
+  color:var(--navy);
+}
+.logo span { color:var(--pink); }
+.subtitle {
+  color:var(--muted);
+  font-size:13px;
+  letter-spacing:3px;
+  text-transform:uppercase;
+  margin-top:5px;
+}
+.screen { display:none; }
+.screen.active { display:block; }
+.panel {
+  background:white;
+  border-radius:24px;
+  padding:24px;
+  box-shadow:var(--shadow);
+  margin:14px 0;
+}
+h1,h2,h3 { color:var(--navy); }
+h1 { font-size:27px; margin:0 0 10px; }
+h2 { font-size:21px; margin:0 0 16px; }
+p { line-height:1.5; }
+.muted { color:var(--muted); }
+.center { text-align:center; }
+.btn {
+  display:block;
+  width:100%;
+  border:0;
+  border-radius:15px;
+  padding:16px 18px;
+  font-weight:800;
+  margin-top:12px;
+  background:var(--navy);
+  color:white;
+  transition:transform .15s,opacity .15s;
+}
+.btn:active { transform:scale(.98); }
+.btn.blue { background:var(--blue); }
+.btn.pink { background:#e889ad; }
+.btn.light {
+  background:var(--light-blue);
+  color:var(--navy);
+}
+.btn.ghost {
+  background:transparent;
+  border:1px solid #dce2ec;
+  color:var(--navy);
+}
+.btn.danger { background:#b83d4b; }
+.btn.small {
+  display:inline-block;
+  width:auto;
+  padding:9px 13px;
+  margin:4px;
+  font-size:13px;
+}
+input,select {
+  display:block;
+  width:100%;
+  padding:14px;
+  border:1px solid #dce2ec;
+  border-radius:12px;
+  background:white;
+  margin:8px 0 15px;
+  color:var(--ink);
+}
+label {
+  font-size:13px;
+  font-weight:800;
+  color:var(--navy);
+}
+.team-input {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.team-input span {
+  color:var(--muted);
+  font-weight:800;
+  min-width:25px;
+}
+.team-input input { margin-bottom:8px; }
+.topline {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-bottom:14px;
+}
+.pill {
+  display:inline-block;
+  border-radius:30px;
+  padding:7px 12px;
+  font-size:12px;
+  font-weight:900;
+  background:#edf0f5;
+  color:var(--navy);
+}
+.scoreboard {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px;
+  margin:16px 0;
+}
+.score {
+  background:white;
+  padding:12px;
+  border-radius:14px;
+  box-shadow:0 4px 14px rgba(23,43,77,.06);
+}
+.score.current { outline:2px solid var(--blue); }
+.score strong { display:block; font-size:14px; }
+.score b { color:var(--blue); font-size:23px; }
+.card {
+  border-radius:25px;
+  padding:22px;
+  margin:16px 0;
+  box-shadow:var(--shadow);
+  overflow:hidden;
+}
+.card.grade {
+  background:linear-gradient(145deg,#eaf2ff,#d7e7ff);
+  border:2px solid #a9c8f4;
+}
+.card.flash {
+  background:linear-gradient(145deg,#fff0f5,#fbd7e5);
+  border:2px solid #f1b3cb;
+}
+.card-head {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-bottom:18px;
+}
+.card-name {
+  font-size:23px;
+  font-weight:1000;
+  letter-spacing:1px;
+}
+.grade .card-name { color:#1e4f91; }
+.flash .card-name { color:#a63d68; }
+.card-reminder {
+  font-size:11px;
+  font-weight:900;
+  text-align:right;
+  line-height:1.4;
+}
+.phrase {
+  background:rgba(255,255,255,.72);
+  border-radius:15px;
+  padding:15px;
+  margin:10px 0;
+  font-size:17px;
+  font-weight:800;
+  line-height:1.4;
+  border:2px solid transparent;
+}
+.phrase.active {
+  border-color:var(--blue);
+  background:white;
+  box-shadow:0 3px 12px rgba(23,43,77,.10);
+}
+.phrase.done { opacity:.55; }
+.phrase-label {
+  display:block;
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:1px;
+  margin-bottom:6px;
+  opacity:.7;
+}
+.flash .phrase.active { border-color:#df78a1; }
+.status {
+  text-align:center;
+  padding:13px;
+  background:#f4f6fa;
+  border-radius:13px;
+  font-weight:800;
+  margin:12px 0;
+}
+.admin-card {
+  border:1px solid #e6eaf0;
+  padding:14px;
+  border-radius:15px;
+  margin:10px 0;
+}
+.admin-card p { margin:7px 0; font-size:14px; }
+.admin-actions { display:flex; flex-wrap:wrap; gap:5px; }
+.rank {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:16px;
+  background:white;
+  border-radius:14px;
+  margin:9px 0;
+  box-shadow:0 4px 14px rgba(23,43,77,.06);
+}
+.rank.first { background:#fff0c9; }
+.rank strong { font-size:16px; }
+.rank b { font-size:22px; color:var(--blue); }
+.notice {
+  padding:13px;
+  border-radius:12px;
+  background:#f2f5fa;
+  font-size:13px;
+  line-height:1.5;
+  margin:12px 0;
+}
+.hidden { display:none !important; }
+footer {
+  text-align:center;
+  color:#a1a8b5;
+  font-size:11px;
+  margin-top:28px;
+}
+@media(max-width:390px) {
+  .panel { padding:18px; }
+  .phrase { font-size:15px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="logo">LE BUTI<span>FRUTI</span></div>
+  <div class="subtitle">Le jeu des références</div>
+</header>
+
+<section id="home" class="screen active">
+  <div class="panel center">
+    <h1>Prêts à jouer ?</h1>
+    <p class="muted">Formez vos duos, piochez vos cartes et prouvez que vous avez les refs !</p>
+    <button class="btn blue" onclick="showSetup()">LANCER UNE PARTIE</button>
+    <button class="btn ghost" onclick="showLogin()">Administration</button>
+  </div>
+  <div class="panel">
+    <h2>Comment jouer ?</h2>
+    <p><strong>GRADE :</strong> répondez correctement aux trois niveaux pour gagner 1 point. Après chaque bonne réponse, vous pouvez arrêter ou continuer. Si vous arrêtez, vous gagnez 0 point.</p>
+    <p><strong>T'AS LA REF ? (FLASH) :</strong> répondez aux trois phrases immédiatement. Les trois bonnes réponses rapportent 2 points.</p>
+    <p class="muted">Une mauvaise réponse rapporte 0 point. Le téléphone passe d'un duo à l'autre à chaque carte.</p>
+  </div>
+</section>
+
+<section id="setup" class="screen">
+  <div class="panel">
+    <h1>Constituez vos duos</h1>
+    <label for="teamCount">Nombre de duos</label>
+    <select id="teamCount" onchange="renderTeamInputs()">
+      <option value="2">2 duos</option>
+      <option value="3">3 duos</option>
+      <option value="4">4 duos</option>
+      <option value="5">5 duos</option>
+      <option value="6">6 duos</option>
+      <option value="7">7 duos</option>
+      <option value="8">8 duos</option>
+      <option value="9">9 duos</option>
+      <option value="10">10 duos</option>
+    </select>
+    <div id="teamInputs"></div>
+    <button class="btn blue" onclick="startGame()">C'EST PARTI !</button>
+    <button class="btn ghost" onclick="goHome()">Retour</button>
+  </div>
+</section>
+
+<section id="play" class="screen">
+  <div class="topline">
+    <span class="pill" id="turnLabel">Tour 1</span>
+    <span class="pill" id="remainingLabel">Cartes restantes</span>
+  </div>
+  <div class="scoreboard" id="scoreboard"></div>
+  <div class="panel center">
+    <h2 id="playingTeam">Au tour de…</h2>
+    <p class="muted">Le narrateur est un joueur d'un autre duo. Passez le téléphone au duo qui joue.</p>
+  </div>
+  <div id="gameCard"></div>
+  <div id="gameActions"></div>
+  <button class="btn ghost" onclick="confirmEndGame()">Terminer la partie</button>
+</section>
+
+<section id="results" class="screen">
+  <div class="panel center">
+    <h1>Fin de la partie !</h1>
+    <p class="muted">Voici le classement final.</p>
+    <div id="finalRanking"></div>
+    <button class="btn blue" onclick="goHome()">Retour à l'accueil</button>
+    <button class="btn ghost" onclick="showSetup()">Nouvelle partie</button>
+  </div>
+</section>
+
+<section id="adminLogin" class="screen">
+  <div class="panel">
+    <h1>Administration</h1>
+    <p class="muted">Connectez-vous pour gérer les cartes du jeu.</p>
+    <label for="adminEmail">Adresse Gmail</label>
+    <input id="adminEmail" type="email" placeholder="Votre adresse e-mail" autocomplete="username">
+    <label for="adminPassword">Mot de passe</label>
+    <input id="adminPassword" type="password" placeholder="Mot de passe" autocomplete="current-password">
+    <div id="loginMessage" class="notice hidden"></div>
+    <button class="btn blue" onclick="adminLogin()">Se connecter</button>
+    <button class="btn ghost" onclick="goHome()">Retour</button>
+  </div>
+</section>
+
+<section id="admin" class="screen">
+  <div class="panel">
+    <div class="topline">
+      <h1>Gestion des cartes</h1>
+      <button class="btn small ghost" onclick="adminLogout()">Déconnexion</button>
+    </div>
+    <p class="muted">Ajoutez, modifiez ou supprimez les cartes du Butifruti.</p>
+    <h2 id="formTitle">Ajouter une carte</h2>
+    <input type="hidden" id="editCardId">
+    <label for="newType">Type de carte</label>
+    <select id="newType">
+      <option value="GRADE">GRADE</option>
+      <option value="FLASH">T'AS LA REF ? (FLASH)</option>
+    </select>
+    <label for="phrase1">Phrase 1</label>
+    <input id="phrase1" placeholder="Première phrase">
+    <label for="phrase2">Phrase 2</label>
+    <input id="phrase2" placeholder="Deuxième phrase">
+    <label for="phrase3">Phrase 3</label>
+    <input id="phrase3" placeholder="Troisième phrase">
+    <button class="btn blue" onclick="saveCard()">Enregistrer la carte</button>
+    <button class="btn ghost hidden" id="cancelEdit" onclick="resetCardForm()">Annuler la modification</button>
+    <div id="adminMessage" class="notice hidden"></div>
+  </div>
+  <div class="panel">
+    <div class="topline">
+      <h2>Cartes existantes</h2>
+      <span class="pill" id="cardCount">0 carte</span>
+    </div>
+    <div id="adminCards"></div>
+  </div>
+  <button class="btn ghost" onclick="goHome()">Retour à l'accueil</button>
+</section>
+
+<footer>LE BUTIFRUTI · À vous de jouer !</footer>
+</div>
+
+<script>
+const SUPABASE_URL = "https://ehhhprggfruesekpjvko.supabase.co";
+const SUPABASE_KEY = "sb_publishable_SeduHajKpHfzrNKVUshwBA_jRM5ZGoB";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let teams = [];
+let cards = [];
+let currentIndex = 0;
+let currentGrade = 1;
+let currentCard = null;
+let gameId = null;
+let isResolving = false;
+let adminUser = null;
+
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+function goHome() { showScreen("home"); }
+function showSetup() {
+  renderTeamInputs();
+  showScreen("setup");
+}
+function showLogin() {
+  document.getElementById("loginMessage").classList.add("hidden");
+  showScreen("adminLogin");
+}
+function renderTeamInputs() {
+  const count = Number(document.getElementById("teamCount").value);
+  const area = document.getElementById("teamInputs");
+  const old = [...area.querySelectorAll("input")].map(x => x.value);
+  area.innerHTML = "";
+  for(let i=0;i<count;i++) {
+    const row = document.createElement("div");
+    row.className = "team-input";
+    const number = document.createElement("span");
+    number.textContent = (i+1)+".";
+    const input = document.createElement("input");
+    input.placeholder = "Nom du duo "+(i+1);
+    input.value = old[i] || "Duo "+(i+1);
+    input.maxLength = 35;
+    row.append(number,input);
+    area.appendChild(row);
+  }
+}
+
+async function startGame() {
+  const names = [...document.querySelectorAll("#teamInputs input")].map(x=>x.value.trim());
+  if(names.some(n=>!n)) return alert("Donnez un nom à chaque duo !");
+  const {data: available, error} = await db.from("butifruti_cards").select("*");
+  if(error) return alert("Impossible de charger les cartes : "+error.message);
+  if(!available || available.length===0) return alert("Il n'y a pas encore de cartes. Ajoutez-en dans l'administration !");
+  if(available.length<names.length) return alert("Il faut au moins autant de cartes que de duos pour commencer.");
+
+  const shuffled = [...available];
+  for(let i=shuffled.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+  }
+
+  const {data: game, error: gameError} = await db.from("butifruti_games")
+    .insert({status:"playing"}).select().single();
+  if(gameError) return alert("Erreur lors de la création de la partie : "+gameError.message);
+  gameId = game.id;
+
+  const teamRows = names.map((name,i)=>({
+    game_id:gameId,name,score:0,turn_order:i+1
+  }));
+  const {data: createdTeams,error: teamError} = await db.from("butifruti_teams")
+    .insert(teamRows).select();
+  if(teamError) return alert("Erreur lors de la création des duos : "+teamError.message);
+
+  teams = createdTeams.sort((a,b)=>a.turn_order-b.turn_order);
+  cards = shuffled;
+  const assignments = cards.map((card,i)=>({
+    game_id:gameId,
+    card_id:card.id,
+    team_id:teams[i%teams.length].id,
+    card_order:i+1
+  }));
+  const {error: assignmentError} = await db.from("butifruti_game_cards").insert(assignments);
+  if(assignmentError) console.error("Attribution des cartes :",assignmentError);
+
+  currentIndex=0;
+  currentGrade=1;
+  currentCard=null;
+  isResolving=false;
+  showScreen("play");
+  renderTurn();
+}
+
+function renderScoreboard() {
+  const area=document.getElementById("scoreboard");
+  area.innerHTML="";
+  teams.forEach((team,i)=>{
+    const div=document.createElement("div");
+    div.className="score"+(i===currentIndex%teams.length?" current":"");
+    const name=document.createElement("strong");
+    name.textContent=team.name;
+    const points=document.createElement("b");
+    points.textContent=team.score+" pt"+(team.score>1?"s":"");
+    div.append(name,points);
+    area.appendChild(div);
+  });
+}
+
+function renderTurn() {
+  if(currentIndex>=cards.length) return endGame();
+  currentCard=cards[currentIndex];
+  currentGrade=1;
+  isResolving=false;
+  const team=teams[currentIndex%teams.length];
+  document.getElementById("turnLabel").textContent="Carte "+(currentIndex+1)+" / "+cards.length;
+  document.getElementById("remainingLabel").textContent=(cards.length-currentIndex)+" restante(s)";
+  document.getElementById("playingTeam").textContent="Au tour de "+team.name+" !";
+  renderScoreboard();
+  renderCard();
+}
+
+function renderCard() {
+  const flash=currentCard.type==="FLASH";
+  const area=document.getElementById("gameCard");
+  area.innerHTML="";
+  const card=document.createElement("div");
+  card.className="card "+(flash?"flash":"grade");
+
+  const head=document.createElement("div");
+  head.className="card-head";
+  const title=document.createElement("div");
+  title.className="card-name";
+  title.textContent=flash?"T'AS LA REF ?":"GRADE";
+  const reminder=document.createElement("div");
+  reminder.className="card-reminder";
+  reminder.textContent=flash?"(FLASH)":"1… 2… 3…";
+  head.append(title,reminder);
+  card.appendChild(head);
+
+  for(let i=1;i<=3;i++) {
+    const phrase=document.createElement("div");
+    phrase.className="phrase";
+    if(flash || i===currentGrade) phrase.classList.add("active");
+    if(!flash && i<currentGrade) phrase.classList.add("done");
+    const label=document.createElement("span");
+    label.className="phrase-label";
+    label.textContent=flash?"Phrase "+i:"Grade "+i;
+    const text=document.createElement("span");
+    text.textContent=currentCard["phrase_"+i];
+    phrase.append(label,text);
+    card.appendChild(phrase);
+  }
+  area.appendChild(card);
+  renderActions();
+}
+
+function renderActions() {
+  const area=document.getElementById("gameActions");
+  area.innerHTML="";
+  const flash=currentCard.type==="FLASH";
+
+  if(flash) {
+    const info=document.createElement("div");
+    info.className="status";
+    info.textContent="Les trois réponses sont-elles correctes ?";
+    area.appendChild(info);
+    addButton(area,"Les 3 réponses sont bonnes : +2 points","btn blue",()=>resolveCard(2,"FLASH réussi"));
+    addButton(area,"Au moins une mauvaise réponse : 0 point","btn danger",()=>resolveCard(0,"FLASH raté"));
+    return;
+  }
+
+  const info=document.createElement("div");
+  info.className="status";
+  info.textContent=currentGrade===1
+    ?"Le duo doit répondre au grade 1."
+    :"Le duo vient de réussir le grade "+(currentGrade-1)+". Il doit maintenant répondre au grade "+currentGrade+".";
+  area.appendChild(info);
+
+  if(currentGrade===1) {
+    addButton(area,"Bonne réponse au grade 1","btn blue",()=>gradeCorrect());
+    addButton(area,"Mauvaise réponse","btn danger",()=>resolveCard(0,"Mauvaise réponse au grade 1"));
+  } else {
+    addButton(area,"Bonne réponse au grade "+currentGrade,"btn blue",()=>gradeCorrect());
+    addButton(area,"Mauvaise réponse","btn danger",()=>resolveCard(0,"Mauvaise réponse au grade "+currentGrade));
+    addButton(area,"On s'arrête ici : 0 point","btn ghost",()=>resolveCard(0,"Arrêt volontaire après le grade "+(currentGrade-1)));
+  }
+}
+
+function addButton(parent,label,classes,action) {
+  const button=document.createElement("button");
+  button.className="btn "+classes;
+  button.textContent=label;
+  button.onclick=action;
+  parent.appendChild(button);
+}
+
+function gradeCorrect() {
+  if(isResolving) return;
+  if(currentGrade===3) {
+    resolveCard(1,"GRADE réussi");
+    return;
+  }
+  currentGrade++;
+  renderCard();
+}
+
+async function resolveCard(points,result) {
+  if(isResolving) return;
+  isResolving=true;
+  const team=teams[currentIndex%teams.length];
+  const oldLabel=document.getElementById("gameActions");
+  oldLabel.innerHTML='<div class="status">Enregistrement du résultat…</div>';
+
+  const {error}=await db.from("butifruti_results").insert({
+    game_id:gameId,
+    team_id:team.id,
+    card_id:currentCard.id,
+    result,
+    points
+  });
+
+  if(error) {
+    isResolving=false;
+    oldLabel.innerHTML="";
+    alert("Le résultat n'a pas pu être enregistré : "+error.message);
+    renderActions();
+    return;
+  }
+
+  if(points>0) {
+    const {error:scoreError}=await db.from("butifruti_teams")
+      .update({score:team.score+points}).eq("id",team.id);
+    if(scoreError) {
+      isResolving=false;
+      alert("Le résultat a été enregistré, mais le score n'a pas pu être actualisé. "+scoreError.message);
+      return;
+    }
+    team.score+=points;
+  }
+
+  currentIndex++;
+  renderTurn();
+}
+
+async function confirmEndGame() {
+  if(confirm("Voulez-vous vraiment terminer la partie maintenant ?")) {
+    await endGame();
+  }
+}
+
+async function endGame() {
+  if(gameId) {
+    await db.from("butifruti_games").update({status:"finished"}).eq("id",gameId);
+  }
+  const sorted=[...teams].sort((a,b)=>b.score-a.score);
+  const area=document.getElementById("finalRanking");
+  area.innerHTML="";
+  sorted.forEach((team,i)=>{
+    const row=document.createElement("div");
+    row.className="rank"+(i===0?" first":"");
+    const name=document.createElement("strong");
+    name.textContent=(i===0?"🏆 ":"")+team.name;
+    const points=document.createElement("b");
+    points.textContent=team.score+" pt"+(team.score>1?"s":"");
+    row.append(name,points);
+    area.appendChild(row);
+  });
+  if(sorted.length>1 && sorted[0].score===sorted[1].score) {
+    const tie=document.createElement("p");
+    tie.className="notice";
+    tie.textContent="Égalité en tête ! Plusieurs duos partagent la première place.";
+    area.prepend(tie);
+  }
+  showScreen("results");
+}
+
+async function adminLogin() {
+  const email=document.getElementById("adminEmail").value.trim();
+  const password=document.getElementById("adminPassword").value;
+  const message=document.getElementById("loginMessage");
+  message.classList.remove("hidden");
+  message.textContent="Connexion en cours…";
+
+  const {data,error}=await db.auth.signInWithPassword({email,password});
+  if(error) {
+    message.textContent="Connexion impossible : "+error.message;
+    return;
+  }
+
+  const {data:isAdmin,error:adminError}=await db.rpc("is_butifruti_admin");
+  if(adminError || !isAdmin) {
+    await db.auth.signOut();
+    message.textContent="Ce compte n'a pas les droits d'administration du Butifruti.";
+    return;
+  }
+
+  adminUser=data.user;
+  message.classList.add("hidden");
+  showScreen("admin");
+  await loadAdminCards();
+}
+
+async function adminLogout() {
+  await db.auth.signOut();
+  adminUser=null;
+  showLogin();
+}
+
+async function loadAdminCards() {
+  const {data,error}=await db.from("butifruti_cards").select("*").order("created_at",{ascending:false});
+  const area=document.getElementById("adminCards");
+  area.innerHTML="";
+  if(error) {
+    area.textContent="Impossible de charger les cartes : "+error.message;
+    return;
+  }
+  document.getElementById("cardCount").textContent=data.length+" carte"+(data.length>1?"s":"");
+  if(data.length===0) {
+    area.textContent="Aucune carte pour le moment.";
+    return;
+  }
+  data.forEach(card=>{
+    const div=document.createElement("div");
+    div.className="admin-card";
+    const type=document.createElement("span");
+    type.className="pill";
+    type.textContent=card.type==="GRADE"?"GRADE":"FLASH";
+    div.appendChild(type);
+    for(let i=1;i<=3;i++) {
+      const p=document.createElement("p");
+      p.textContent=i+". "+card["phrase_"+i];
+      div.appendChild(p);
+    }
+    const actions=document.createElement("div");
+    actions.className="admin-actions";
+    const edit=document.createElement("button");
+    edit.className="btn small light";
+    edit.textContent="Modifier";
+    edit.onclick=()=>editCard(card);
+    const del=document.createElement("button");
+    del.className="btn small danger";
+    del.textContent="Supprimer";
+    del.onclick=()=>deleteCard(card.id);
+    actions.append(edit,del);
+    div.appendChild(actions);
+    area.appendChild(div);
+  });
+}
+
+async function saveCard() {
+  const id=document.getElementById("editCardId").value;
+  const type=document.getElementById("newType").value;
+  const phrase_1=document.getElementById("phrase1").value.trim();
+  const phrase_2=document.getElementById("phrase2").value.trim();
+  const phrase_3=document.getElementById("phrase3").value.trim();
+  const message=document.getElementById("adminMessage");
+
+  if(!phrase_1 || !phrase_2 || !phrase_3) {
+    alert("Remplissez les trois phrases avant d'enregistrer.");
+    return;
+  }
+  const values={type,phrase_1,phrase_2,phrase_3};
+  let response;
+  if(id) {
+    response=await db.from("butifruti_cards").update(values).eq("id",id);
+  } else {
+    response=await db.from("butifruti_cards").insert(values);
+  }
+  if(response.error) {
+    message.classList.remove("hidden");
+    message.textContent="Erreur : "+response.error.message;
+    return;
+  }
+  message.classList.remove("hidden");
+  message.textContent=id?"Carte modifiée !":"Carte ajoutée !";
+  resetCardForm();
+  await loadAdminCards();
+}
+
+function editCard(card) {
+  document.getElementById("editCardId").value=card.id;
+  document.getElementById("newType").value=card.type;
+  document.getElementById("phrase1").value=card.phrase_1;
+  document.getElementById("phrase2").value=card.phrase_2;
+  document.getElementById("phrase3").value=card.phrase_3;
+  document.getElementById("formTitle").textContent="Modifier une carte";
+  document.getElementById("cancelEdit").classList.remove("hidden");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function resetCardForm() {
+  document.getElementById("editCardId").value="";
+  document.getElementById("newType").value="GRADE";
+  document.getElementById("phrase1").value="";
+  document.getElementById("phrase2").value="";
+  document.getElementById("phrase3").value="";
+  document.getElementById("formTitle").textContent="Ajouter une carte";
+  document.getElementById("cancelEdit").classList.add("hidden");
+}
+
+async function deleteCard(id) {
+  if(!confirm("Supprimer définitivement cette carte ?")) return;
+  const {error}=await db.from("butifruti_cards").delete().eq("id",id);
+  if(error) {
+    alert("Impossible de supprimer la carte : "+error.message);
+    return;
+  }
+  await loadAdminCards();
+}
+
+renderTeamInputs();
+</script>
+</body>
+</html>
